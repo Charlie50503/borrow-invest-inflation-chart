@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>借貸 × 投資 × 通膨 決策象限圖</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Serif+TC:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0a0f1a;
+    --surface: #111827;
+    --surface-light: #1e293b;
+    --border: #334155;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --orange: #f97316;
+    --purple: #a855f7;
+    --cyan: #06b6d4;
+    --blue: #3b82f6;
+    --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    --font-display: 'Noto Serif TC', Georgia, serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-display);
+    padding: 24px 16px;
+    min-height: 100vh;
+  }
+
+  .container { max-width: 1000px; margin: 0 auto; }
+
+  .header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  .header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .header p {
+    color: var(--text-dim);
+    font-size: 13px;
+    margin-top: 6px;
+    font-family: var(--font-mono);
+  }
+
+  /* Verdict Banner */
+  .verdict {
+    border-radius: 12px;
+    padding: 12px 18px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: all 0.3s ease;
+  }
+  .verdict-emoji { font-size: 22px; }
+  .verdict-text { font-size: 14px; font-weight: 700; }
+  .verdict-detail {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    margin-top: 2px;
+  }
+
+  /* Layout */
+  .layout {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .col-chart { flex: 1 1 540px; min-width: 320px; }
+  .col-controls { flex: 1 1 320px; min-width: 280px; }
+
+  .card {
+    background: var(--surface);
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    padding: 16px;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    justify-content: center;
+  }
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-family: var(--font-mono);
+  }
+
+  /* Sliders */
+  .slider-group { margin-bottom: 16px; }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .slider-label {
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+  .slider-value {
+    font-size: 18px;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    min-width: 60px;
+    text-align: right;
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 6px;
+    cursor: pointer;
+    background: var(--surface-light);
+    border-radius: 3px;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--text);
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 4px rgba(0,0,0,0.5);
+    cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--text);
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 4px rgba(0,0,0,0.5);
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface-light);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface-light);
+  }
+  .slider-range {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 2px;
+    color: var(--text-dim);
+    font-size: 10px;
+    font-family: var(--font-mono);
+  }
+  .slider-divider {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    margin-top: 4px;
+  }
+
+  /* Quadrant Cards */
+  .quadrant-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .q-card {
+    border-radius: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    opacity: 0.4;
+    transition: all 0.3s ease;
+    transform: scale(0.98);
+  }
+  .q-card.active {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .q-card-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .q-card-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+  .q-card-action {
+    margin-top: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 6px;
+    display: inline-block;
+    font-family: var(--font-mono);
+  }
+
+  /* Info Cards */
+  .info-card {
+    background: var(--surface);
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    padding: 14px;
+    margin-top: 12px;
+  }
+  .info-title {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .info-body {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.7;
+    font-family: var(--font-mono);
+  }
+  .info-warn { color: var(--yellow); margin-top: 6px; }
+
+  /* Threshold Table */
+  .threshold-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    font-family: var(--font-mono);
+  }
+  .threshold-table td {
+    padding: 6px 4px;
+  }
+  .threshold-table tr + tr td {
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>借貸 × 投資 × 通膨 決策象限圖</h1>
+    <p>rI &gt; π &gt; rL = 最佳組合</p>
+  </div>
+
+  <div class="verdict" id="verdict"></div>
+
+  <div class="layout">
+    <!-- Chart -->
+    <div class="col-chart">
+      <div class="card">
+        <svg id="chart" viewBox="0 0 560 560" style="width:100%;max-width:560px;height:auto;display:block"></svg>
+      </div>
+      <div class="legend">
+        <span class="badge" style="background:rgba(249,115,22,0.1);color:#f97316;border:1px solid rgba(249,115,22,0.25)">━━ y=x 損益線</span>
+        <span class="badge" id="legendInflation" style="background:rgba(168,85,247,0.1);color:#a855f7;border:1px solid rgba(168,85,247,0.25)">┅┅ π=2.4% 通膨線</span>
+        <span class="badge" style="background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.25)">● 正利差</span>
+        <span class="badge" style="background:rgba(239,68,68,0.1);color:#ef4444;border:1px solid rgba(239,68,68,0.25)">● 負利差</span>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="col-controls">
+      <div class="card" style="padding:18px">
+        <!-- Loan Rate -->
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-label">💰 借款利率 (rL)</span>
+            <span class="slider-value" id="loanVal" style="color:var(--red)">2.1%</span>
+          </div>
+          <input type="range" id="loanSlider" min="0" max="8" step="0.1" value="2.1" style="accent-color:var(--red)">
+          <div class="slider-range"><span>0%</span><span>8%</span></div>
+        </div>
+        <!-- Invest Rate -->
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-label">📈 投資報酬率 (rI)</span>
+            <span class="slider-value" id="investVal" style="color:var(--green)">4.2%</span>
+          </div>
+          <input type="range" id="investSlider" min="0" max="10" step="0.1" value="4.2" style="accent-color:var(--green)">
+          <div class="slider-range"><span>0%</span><span>10%</span></div>
+        </div>
+        <!-- Inflation -->
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-label">🔥 通膨率 (π)</span>
+            <span class="slider-value" id="inflationVal" style="color:var(--purple)">2.4%</span>
+          </div>
+          <input type="range" id="inflationSlider" min="0" max="6" step="0.1" value="2.4" style="accent-color:var(--purple)">
+          <div class="slider-range"><span>0%</span><span>6%</span></div>
+        </div>
+        <!-- Range -->
+        <div class="slider-group slider-divider">
+          <div class="slider-header">
+            <span class="slider-label">🔍 圖表範圍</span>
+            <span class="slider-value" id="rangeVal" style="color:var(--text-dim)">8%</span>
+          </div>
+          <input type="range" id="rangeSlider" min="4" max="12" step="1" value="8" style="accent-color:var(--text-dim)">
+          <div class="slider-range"><span>4%</span><span>12%</span></div>
+        </div>
+      </div>
+
+      <!-- Quadrant Cards -->
+      <div class="quadrant-grid">
+        <div class="q-card" id="qcard-q3">
+          <div class="q-card-title" style="color:#4ade80">🏆 理想套利區</div>
+          <div class="q-card-desc">投資報酬 &gt; 通膨 &gt; 借款利率。雙重獲利。</div>
+          <div class="q-card-action" style="color:#4ade80;background:rgba(34,197,94,0.08)">→ 積極借款投資</div>
+        </div>
+        <div class="q-card" id="qcard-q1">
+          <div class="q-card-title" style="color:#fbbf24">⚡ 積極槓桿區</div>
+          <div class="q-card-desc">投資打敗通膨但借款成本也高，需控風險。</div>
+          <div class="q-card-action" style="color:#fbbf24;background:rgba(245,158,11,0.08)">→ 謹慎用槓桿</div>
+        </div>
+        <div class="q-card" id="qcard-q2">
+          <div class="q-card-title" style="color:#f87171">🚫 確定虧損區</div>
+          <div class="q-card-desc">購買力縮水＋債務成本實質增加，雙重虧損。</div>
+          <div class="q-card-action" style="color:#f87171;background:rgba(239,68,68,0.08)">→ 不借款，先還債</div>
+        </div>
+        <div class="q-card" id="qcard-q4">
+          <div class="q-card-title" style="color:#60a5fa">🛡️ 防守觀望區</div>
+          <div class="q-card-desc">利差小，主要風險是購買力流失。</div>
+          <div class="q-card-action" style="color:#60a5fa;background:rgba(59,130,246,0.08)">→ 觀望，找更好標的</div>
+        </div>
+      </div>
+
+      <!-- SHV Reference -->
+      <div class="info-card">
+        <div class="info-title" style="color:var(--cyan)">📋 SHV 快速參考</div>
+        <div class="info-body">
+          <div>• 美國短期國債 ETF，波動極低</div>
+          <div>• 預扣稅 30%（Firstrade 可退稅）</div>
+          <div>• 利率隨 Fed 調整，目前趨勢下行</div>
+          <div class="info-warn">⚠ 信貸利率趨勢上行 vs SHV 利率趨勢下行</div>
+          <div class="info-warn">→ 利差可能持續收窄，需動態追蹤</div>
+        </div>
+      </div>
+
+      <!-- Threshold -->
+      <div class="info-card">
+        <div class="info-title" id="thresholdTitle">📊 門檻判斷（以目前 rI = 4.2%）</div>
+        <table class="threshold-table">
+          <tr>
+            <td style="color:var(--text-muted)">值得借</td>
+            <td style="color:var(--green);font-weight:700" id="thGood">rL ≤ 3.7%</td>
+          </tr>
+          <tr>
+            <td style="color:var(--text-muted)">勉強</td>
+            <td style="color:var(--yellow)" id="thOk">3.7% ~ 4.2%</td>
+          </tr>
+          <tr>
+            <td style="color:var(--text-muted)">不值得</td>
+            <td style="color:var(--red);font-weight:700" id="thBad">rL ≥ 4.2%</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// SVG helpers
+const NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+  return el;
+}
+
+const PAD = { top: 40, right: 40, bottom: 55, left: 55 };
+const W = 560, H = 560;
+const PW = W - PAD.left - PAD.right;
+const PH = H - PAD.top - PAD.bottom;
+
+function toX(v, min, max) { return PAD.left + ((v - min) / (max - min)) * PW; }
+function toY(v, min, max) { return PAD.top + PH - ((v - min) / (max - min)) * PH; }
+
+function drawChart(loanRate, investRate, inflation, range) {
+  const svg = $('chart');
+  svg.innerHTML = '';
+  const min = 0, max = range;
+
+  // Defs
+  const defs = svgEl('defs');
+
+  // Clip below y=x (green zone)
+  const clipBelow = svgEl('clipPath', { id: 'cb' });
+  const polyB = svgEl('polygon', {
+    points: `${toX(0,min,max)},${toY(0,min,max)} ${toX(max,min,max)},${toY(max,min,max)} ${toX(max,min,max)},${toY(0,min,max)}`
+  });
+  clipBelow.appendChild(polyB);
+  defs.appendChild(clipBelow);
+
+  // Clip above y=x (red zone)
+  const clipAbove = svgEl('clipPath', { id: 'ca' });
+  const polyA = svgEl('polygon', {
+    points: `${toX(0,min,max)},${toY(0,min,max)} ${toX(max,min,max)},${toY(max,min,max)} ${toX(0,min,max)},${toY(max,min,max)}`
+  });
+  clipAbove.appendChild(polyA);
+  defs.appendChild(clipAbove);
+
+  // Glow filter
+  const filter = svgEl('filter', { id: 'glow' });
+  const blur = svgEl('feGaussianBlur', { stdDeviation: '6', result: 'b' });
+  const merge = svgEl('feMerge');
+  merge.appendChild(svgEl('feMergeNode', { in: 'b' }));
+  merge.appendChild(svgEl('feMergeNode', { in: 'SourceGraphic' }));
+  filter.appendChild(blur);
+  filter.appendChild(merge);
+  defs.appendChild(filter);
+
+  svg.appendChild(defs);
+
+  // Background
+  svg.appendChild(svgEl('rect', {
+    x: PAD.left, y: PAD.top, width: PW, height: PH,
+    fill: '#111827', rx: '4'
+  }));
+
+  // Green zone (below y=x)
+  svg.appendChild(svgEl('rect', {
+    x: PAD.left, y: PAD.top, width: PW, height: PH,
+    fill: 'rgba(34,197,94,0.06)', 'clip-path': 'url(#cb)'
+  }));
+
+  // Red zone (above y=x)
+  svg.appendChild(svgEl('rect', {
+    x: PAD.left, y: PAD.top, width: PW, height: PH,
+    fill: 'rgba(239,68,68,0.06)', 'clip-path': 'url(#ca)'
+  }));
+
+  // Grid lines
+  const step = max <= 6 ? 0.5 : 1;
+  for (let i = 0; i <= max; i += step) {
+    svg.appendChild(svgEl('line', {
+      x1: toX(i,min,max), y1: toY(0,min,max), x2: toX(i,min,max), y2: toY(max,min,max),
+      stroke: '#334155', 'stroke-width': '0.5', opacity: '0.3'
+    }));
+    svg.appendChild(svgEl('line', {
+      x1: toX(0,min,max), y1: toY(i,min,max), x2: toX(max,min,max), y2: toY(i,min,max),
+      stroke: '#334155', 'stroke-width': '0.5', opacity: '0.3'
+    }));
+  }
+
+  // Tick labels (every 1%)
+  const labelStep = max <= 6 ? 1 : max <= 10 ? 1 : 2;
+  for (let i = 0; i <= max; i += labelStep) {
+    const tx = svgEl('text', {
+      x: toX(i,min,max), y: PAD.top + PH + 18,
+      'text-anchor': 'middle', fill: '#64748b',
+      'font-size': '10', 'font-family': "'JetBrains Mono', monospace"
+    });
+    tx.textContent = i + '%';
+    svg.appendChild(tx);
+
+    const ty = svgEl('text', {
+      x: PAD.left - 10, y: toY(i,min,max) + 4,
+      'text-anchor': 'end', fill: '#64748b',
+      'font-size': '10', 'font-family': "'JetBrains Mono', monospace"
+    });
+    ty.textContent = i + '%';
+    svg.appendChild(ty);
+  }
+
+  // Axis titles
+  const axX = svgEl('text', {
+    x: PAD.left + PW / 2, y: H - 5,
+    'text-anchor': 'middle', fill: '#94a3b8', 'font-size': '12',
+    'font-family': "'Noto Serif TC', Georgia, serif"
+  });
+  axX.textContent = '投資報酬率 rI (%) →';
+  svg.appendChild(axX);
+
+  const axY = svgEl('text', {
+    x: '14', y: PAD.top + PH / 2,
+    'text-anchor': 'middle', fill: '#94a3b8', 'font-size': '12',
+    'font-family': "'Noto Serif TC', Georgia, serif",
+    transform: `rotate(-90, 14, ${PAD.top + PH / 2})`
+  });
+  axY.textContent = '借款利率 rL (%) →';
+  svg.appendChild(axY);
+
+  // y=x breakeven line
+  svg.appendChild(svgEl('line', {
+    x1: toX(0,min,max), y1: toY(0,min,max), x2: toX(max,min,max), y2: toY(max,min,max),
+    stroke: '#f97316', 'stroke-width': '1.5', 'stroke-dasharray': '8 4', opacity: '0.7'
+  }));
+  const beLabel = svgEl('text', {
+    x: toX(max,min,max) - 5, y: toY(max,min,max) + 16,
+    'text-anchor': 'end', fill: '#f97316', 'font-size': '10',
+    'font-family': "'JetBrains Mono', monospace", opacity: '0.9'
+  });
+  beLabel.textContent = 'y=x 損益線';
+  svg.appendChild(beLabel);
+
+  // x=π vertical inflation line
+  if (inflation <= max) {
+    svg.appendChild(svgEl('line', {
+      x1: toX(inflation,min,max), y1: toY(0,min,max),
+      x2: toX(inflation,min,max), y2: toY(max,min,max),
+      stroke: '#a855f7', 'stroke-width': '1.5', 'stroke-dasharray': '4 4', opacity: '0.6'
+    }));
+    const vl = svgEl('text', {
+      x: toX(inflation,min,max) + 4, y: toY(max,min,max) + 14,
+      'text-anchor': 'start', fill: '#a855f7', 'font-size': '9',
+      'font-family': "'JetBrains Mono', monospace", opacity: '0.8'
+    });
+    vl.textContent = `x=π (${inflation.toFixed(1)}%)`;
+    svg.appendChild(vl);
+  }
+
+  // y=π horizontal inflation line
+  if (inflation <= max) {
+    svg.appendChild(svgEl('line', {
+      x1: toX(0,min,max), y1: toY(inflation,min,max),
+      x2: toX(max,min,max), y2: toY(inflation,min,max),
+      stroke: '#a855f7', 'stroke-width': '1.5', 'stroke-dasharray': '4 4', opacity: '0.6'
+    }));
+    const hl = svgEl('text', {
+      x: toX(max,min,max) - 4, y: toY(inflation,min,max) - 6,
+      'text-anchor': 'end', fill: '#a855f7', 'font-size': '9',
+      'font-family': "'JetBrains Mono', monospace", opacity: '0.8'
+    });
+    hl.textContent = `y=π (${inflation.toFixed(1)}%)`;
+    svg.appendChild(hl);
+  }
+
+  // Zone labels
+  const zGreen = svgEl('text', {
+    x: toX(max * 0.75, min, max), y: toY(max * 0.25, min, max),
+    'text-anchor': 'middle', fill: '#4ade80', 'font-size': '11',
+    'font-family': "'Noto Serif TC', Georgia, serif", opacity: '0.6'
+  });
+  zGreen.textContent = '正利差 ✓';
+  svg.appendChild(zGreen);
+
+  const zRed = svgEl('text', {
+    x: toX(max * 0.25, min, max), y: toY(max * 0.75, min, max),
+    'text-anchor': 'middle', fill: '#f87171', 'font-size': '11',
+    'font-family': "'Noto Serif TC', Georgia, serif", opacity: '0.6'
+  });
+  zRed.textContent = '負利差 ✗';
+  svg.appendChild(zRed);
+
+  // Current position point
+  const px = toX(investRate, min, max);
+  const py = toY(loanRate, min, max);
+  const isPositive = investRate > loanRate;
+  const ptColor = isPositive ? '#22c55e' : '#ef4444';
+
+  // Glow
+  svg.appendChild(svgEl('circle', {
+    cx: px, cy: py, r: '14', fill: ptColor, opacity: '0.15', filter: 'url(#glow)'
+  }));
+  svg.appendChild(svgEl('circle', {
+    cx: px, cy: py, r: '7', fill: ptColor, opacity: '0.3'
+  }));
+  svg.appendChild(svgEl('circle', {
+    cx: px, cy: py, r: '4', fill: ptColor, stroke: '#fff', 'stroke-width': '1.5'
+  }));
+
+  // Point label bg
+  svg.appendChild(svgEl('rect', {
+    x: px + 10, y: py - 24, width: '120', height: '20', rx: '4',
+    fill: '#0a0f1a', stroke: '#334155', 'stroke-width': '0.5', opacity: '0.9'
+  }));
+  const ptLabel = svgEl('text', {
+    x: px + 16, y: py - 10, fill: '#e2e8f0', 'font-size': '10',
+    'font-family': "'JetBrains Mono', monospace"
+  });
+  ptLabel.textContent = `(${investRate.toFixed(1)}%, ${loanRate.toFixed(1)}%)`;
+  svg.appendChild(ptLabel);
+
+  // Plot border
+  svg.appendChild(svgEl('rect', {
+    x: PAD.left, y: PAD.top, width: PW, height: PH,
+    fill: 'none', stroke: '#334155', 'stroke-width': '1', rx: '4'
+  }));
+}
+
+function update() {
+  const loanRate = parseFloat($('loanSlider').value);
+  const investRate = parseFloat($('investSlider').value);
+  const inflation = parseFloat($('inflationSlider').value);
+  const range = parseFloat($('rangeSlider').value);
+
+  // Update display values
+  $('loanVal').textContent = loanRate.toFixed(1) + '%';
+  $('investVal').textContent = investRate.toFixed(1) + '%';
+  $('inflationVal').textContent = inflation.toFixed(1) + '%';
+  $('rangeVal').textContent = range.toFixed(0) + '%';
+  $('legendInflation').textContent = `┅┅ π=${inflation.toFixed(1)}% 通膨線`;
+
+  // Calculate metrics
+  const carry = investRate - loanRate;
+  const realReturn = investRate - inflation;
+  const realDebtCost = loanRate - inflation;
+  const isPositive = carry > 0;
+  const isBeats = realReturn > 0;
+  const isDiluted = realDebtCost < 0;
+
+  // Determine active quadrant
+  let activeQ;
+  if (investRate > inflation && loanRate < inflation) activeQ = 'q3';
+  else if (investRate > inflation && loanRate >= inflation) activeQ = 'q1';
+  else if (investRate <= inflation && loanRate >= inflation) activeQ = 'q2';
+  else activeQ = 'q4';
+
+  // Update quadrant cards
+  ['q1','q2','q3','q4'].forEach(q => {
+    const el = $('qcard-' + q);
+    if (q === activeQ) {
+      el.classList.add('active');
+      const colors = { q1: '#f59e0b', q2: '#ef4444', q3: '#22c55e', q4: '#3b82f6' };
+      el.style.borderColor = colors[q];
+      el.style.background = colors[q] + '12';
+    } else {
+      el.classList.remove('active');
+      el.style.borderColor = '#334155';
+      el.style.background = 'transparent';
+    }
+  });
+
+  // Verdict
+  let vText, vColor, vEmoji;
+  if (isPositive && isBeats && isDiluted) {
+    vText = '最佳組合：正利差 + 打敗通膨 + 債務被稀釋';
+    vColor = '#22c55e'; vEmoji = '🟢';
+  } else if (isPositive && isBeats) {
+    vText = '良好：正利差且打敗通膨，但債務成本偏高';
+    vColor = '#f59e0b'; vEmoji = '🟡';
+  } else if (isPositive) {
+    vText = '勉強：有名目利差但未打敗通膨';
+    vColor = '#f59e0b'; vEmoji = '🟡';
+  } else if (!isPositive && !isBeats) {
+    vText = '不建議：負利差且輸通膨，雙重虧損';
+    vColor = '#ef4444'; vEmoji = '🔴';
+  } else {
+    vText = '不建議：名目負利差';
+    vColor = '#ef4444'; vEmoji = '🔴';
+  }
+
+  const sign = n => (n >= 0 ? '+' : '') + n.toFixed(1) + '%';
+  $('verdict').style.background = vColor + '12';
+  $('verdict').style.border = `1px solid ${vColor}40`;
+  $('verdict').innerHTML = `
+    <span class="verdict-emoji">${vEmoji}</span>
+    <div>
+      <div class="verdict-text" style="color:${vColor}">${vText}</div>
+      <div class="verdict-detail">利差 ${sign(carry)} ｜ 實質報酬 ${sign(realReturn)} ｜ 實質債務成本 ${sign(realDebtCost)}</div>
+    </div>`;
+
+  // Threshold table
+  const good = Math.max(0, investRate - 0.5).toFixed(1);
+  $('thresholdTitle').textContent = `📊 門檻判斷（以目前 rI = ${investRate.toFixed(1)}%）`;
+  $('thGood').textContent = `rL ≤ ${good}%`;
+  $('thOk').textContent = `${good}% ~ ${investRate.toFixed(1)}%`;
+  $('thBad').textContent = `rL ≥ ${investRate.toFixed(1)}%`;
+
+  // Draw chart
+  drawChart(loanRate, investRate, inflation, range);
+}
+
+// Event listeners
+['loanSlider', 'investSlider', 'inflationSlider', 'rangeSlider'].forEach(id => {
+  $(id).addEventListener('input', update);
+});
+
+// Initial render
+update();
+</script>
+</body>
+</html>
